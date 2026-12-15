@@ -1,0 +1,69 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12 .venv && uv pip install --python .venv -r pyproject.toml --extra test
+      - name: Unit tests (reconciliation, generator links, paginators, DAX references)
+        run: .venv/bin/python -m pytest tests/test_unit.py -q
+      - name: Generate 20k orders, serve the 4 fake APIs
+        run: |
+          .venv/bin/python fake_saas/generate.py --orders 20000 --out data/universe
+          UNIVERSE=data/universe AS_OF=2026-11-30T23:59:59+00:00 nohup .venv/bin/python -m uvicorn fake_saas.server:app --port 8090 > server.log 2>&1 &
+          curl -s --retry 30 --retry-all-errors --retry-delay 1 localhost:8090/_control/calls
+      - name: Dagster run 1 (dlt loads -> Polars reconciliation -> dbt build, asset checks)
+        env: {DAGSTER_HOME: "${{ github.workspace }}/data/dagster_home"}
+        run: |
+          mkdir -p "$DAGSTER_HOME"
+          .venv/bin/dagster definitions validate -m orchestration.definitions
+          .venv/bin/dagster job execute -m orchestration.definitions -j refresh_all
+      - name: Dagster run 2, a week later (incremental loads, SCD2 snapshot picks up stage changes)
+        env: {DAGSTER_HOME: "${{ github.workspace }}/data/dagster_home"}
+        run: |
+          curl -s -X POST "localhost:8090/_control/as_of?value=2026-12-07T23:59:59%2B00:00"
+          .venv/bin/dagster job execute -m orchestration.definitions -j refresh_all
+          .venv/bin/python -c "
+          import duckdb; c=duckdb.connect('data/warehouse.duckdb', read_only=True)
+          v=c.sql('select count(*) - count(distinct deal_id) from snapshots.snap_hubspot_deals').fetchall()[0][0]
+          d=c.sql('select count(*) - count(distinct order_id) from staging.stg_shopify__orders').fetchall()[0][0]
+          print('snapshot extra versions', v, 'duplicate orders', d); assert v > 0 and d == 0"
+      - name: Power BI RLS rules against the marts
+        run: .venv/bin/python -m pytest tests/test_rls.py -q
+      - name: dbt docs
+        run: DBT_PROFILES_DIR=transform .venv/bin/dbt docs generate --project-dir transform
+      - uses: actions/upload-artifact@v4
+        with: {name: dbt-docs, path: "transform/target/*.json\ntransform/target/index.html", retention-days: 7}
+      - if: failure()
+        run: tail -50 server.log
+
+  semantic-model:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: TMDL is generated from the spec (no drift)
+        run: |
+          python scripts/build_tmdl.py
+          git diff --exit-code powerbi/
+      - name: Tabular Editor Best Practice Analyzer (Microsoft rules)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/TabularEditor/TabularEditor/releases/download/2.29.0/TabularEditor.Portable.zip -OutFile te.zip
+          Expand-Archive te.zip -DestinationPath te
+          Invoke-WebRequest https://raw.githubusercontent.com/microsoft/Analysis-Services/master/BestPracticeRules/BPARules.json -OutFile BPARules.json
+          $p = Start-Process -FilePath te\TabularEditor.exe -ArgumentList '"powerbi\Commerce.SemanticModel\definition"', '-A', 'BPARules.json', '-V' -NoNewWindow -Wait -PassThru -RedirectStandardOutput bpa.txt
+          Get-Content bpa.txt
+          $issues = Select-String -Path bpa.txt -Pattern 'violates rule'
+          if ($p.ExitCode -ne 0 -or $issues) { Write-Error "BPA: $($issues.Count) issues, exit $($p.ExitCode)"; exit 1 }
