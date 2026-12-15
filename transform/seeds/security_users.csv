@@ -1,0 +1,9 @@
+user_email,team,region
+ceo@example.com,Leadership,ALL
+cfo@example.com,Finance,ALL
+head.marketing@example.com,Marketing,ALL
+rep0@example.com,Sales,NA
+rep5@example.com,Sales,EU
+rep8@example.com,Sales,UK
+rep10@example.com,Sales,APAC
+eu.manager@example.com,Regional,EU

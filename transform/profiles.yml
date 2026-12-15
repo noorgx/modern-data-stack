@@ -1,0 +1,17 @@
+modern_data_stack:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('WAREHOUSE', 'data/warehouse.duckdb') }}"
+      threads: 4
+    snowflake:   # owner todo: account + key-pair user
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'todo') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'todo') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', 'todo') }}"
+      role: TRANSFORMER
+      warehouse: TRANSFORMING
+      database: ANALYTICS
+      schema: DBT
+      threads: 8

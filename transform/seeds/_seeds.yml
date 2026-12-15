@@ -1,0 +1,15 @@
+version: 2
+seeds:
+  - name: fx_rates
+    description: Fixed reporting rates (USD per unit). Replace with a daily rates source in production.
+    columns:
+      - {name: currency, data_tests: [unique, not_null]}
+  - name: country_regions
+    columns:
+      - {name: country_code, data_tests: [unique, not_null]}
+      - {name: region, data_tests: [{accepted_values: {arguments: {values: [NA, EU, UK, APAC]}}}]}
+  - name: security_users
+    description: Who sees what in Power BI (dynamic RLS on USERPRINCIPALNAME()).
+    columns:
+      - {name: user_email, data_tests: [unique, not_null]}
+      - {name: team, data_tests: [{accepted_values: {arguments: {values: [Leadership, Finance, Marketing, Sales, Regional]}}}]}
