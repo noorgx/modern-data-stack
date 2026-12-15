@@ -1,0 +1,10 @@
+.venv/
+data/
+__pycache__/
+.pytest_cache/
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/package-lock.yml
+*.log
+.dlt/secrets.toml

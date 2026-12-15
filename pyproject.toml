@@ -1,0 +1,15 @@
+[project]
+name = "modern-data-stack"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "polars==2.2.0", "numpy==2.5.5", "pyarrow==26.0.1", "fastapi==0.168.1", "uvicorn==0.57.0", "httpx==0.29.0",
+  "dlt[duckdb]==1.33.0", "dbt-core==1.12.8", "dbt-duckdb==1.12.0",
+  "dagster==1.13.33", "dagster-webserver==1.13.33", "dagster-dbt==0.29.33", "dagster-dlt==0.29.33",
+]
+[project.optional-dependencies]
+snowflake = ["dbt-snowflake==1.12.6", "dlt[snowflake]==1.33.0"]
+test = ["pytest==9.0.2"]
+
+[tool.uv]
+package = false
