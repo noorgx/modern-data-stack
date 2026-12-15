@@ -1,0 +1,19 @@
+version: 2
+sources:
+  - name: shopify
+    schema: raw_shopify
+    loaded_at_field: updated_at
+    freshness: {warn_after: {count: 6, period: hour}, error_after: {count: 24, period: hour}}
+    tables: [{name: orders}, {name: orders__line_items}, {name: customers}, {name: products}]
+  - name: stripe
+    schema: raw_stripe
+    tables: [{name: charges}, {name: refunds}]
+  - name: hubspot
+    schema: raw_hubspot
+    tables: [{name: contacts}, {name: deals}, {name: owners}]
+  - name: ga4
+    schema: raw_ga4
+    tables: [{name: daily}]
+  - name: finance
+    schema: raw_finance
+    tables: [{name: payment_reconciliation}]
