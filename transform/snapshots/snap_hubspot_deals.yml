@@ -1,0 +1,8 @@
+snapshots:
+  - name: snap_hubspot_deals
+    relation: ref('stg_hubspot__deals')
+    description: SCD type 2 history of deal stage and amount (one row per version).
+    config:
+      unique_key: deal_id
+      strategy: timestamp
+      updated_at: updated_at
