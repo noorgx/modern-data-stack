@@ -1,0 +1,55 @@
+version: 2
+models:
+  - name: stg_shopify__orders
+    description: "Shopify orders, renamed and typed; UTM parsed from the landing page."
+    columns:
+      - {name: order_id, data_tests: [unique, not_null]}
+      - {name: currency, data_tests: [{accepted_values: {arguments: {values: [USD, EUR, GBP]}}}]}
+      - {name: financial_status, data_tests: [{accepted_values: {arguments: {values: [paid, refunded, partially_refunded, pending]}}}]}
+      - {name: total_price, data_tests: [not_null]}
+  - name: stg_shopify__order_lines
+    description: "Shopify line items linked to their order."
+    columns:
+      - {name: order_line_id, data_tests: [unique, not_null]}
+      - {name: order_id, data_tests: [{relationships: {arguments: {to: ref('stg_shopify__orders'), field: order_id}}}]}
+  - name: stg_shopify__customers
+    description: "Shopify customers."
+    columns:
+      - {name: customer_id, data_tests: [unique, not_null]}
+      - {name: email, data_tests: [unique]}
+  - name: stg_stripe__charges
+    description: "Stripe charges in major units with the order id from metadata."
+    columns:
+      - {name: charge_id, data_tests: [unique, not_null]}
+      - {name: amount, data_tests: [not_null]}
+  - name: stg_hubspot__contacts
+    description: "HubSpot contacts."
+    columns:
+      - {name: contact_id, data_tests: [unique, not_null]}
+  - name: stg_hubspot__deals
+    description: "HubSpot deals with closed/won flags."
+    columns:
+      - {name: deal_id, data_tests: [unique, not_null]}
+      - name: deal_stage
+        data_tests: [{accepted_values: {arguments: {values: [appointmentscheduled, qualifiedtobuy, presentationscheduled, decisionmakerboughtin, contractsent, closedwon, closedlost]}}}]
+  - name: stg_finance__payment_reconciliation
+    description: "Polars reconciliation result: one row per order or orphan charge."
+    columns:
+      - {name: recon_key, data_tests: [unique, not_null]}
+      - name: status
+        data_tests: [{accepted_values: {arguments: {values: [matched, amount_mismatch, missing_charge, orphan_charge, other_gateway]}}}]
+
+unit_tests:
+  - name: utm_parameters_are_parsed_from_landing_site
+    model: stg_shopify__orders
+    given:
+      - input: source('shopify', 'orders')
+        rows:
+          - {id: 1, landing_site: "/?utm_source=google&utm_medium=cpc&utm_campaign=brand_search", email: "A@X.COM"}
+          - {id: 2, landing_site: "/", email: "b@x.com"}
+          - {id: 3, landing_site: "/products/bag?utm_medium=email&utm_source=newsletter", email: "c@x.com"}
+    expect:
+      rows:
+        - {order_id: 1, utm_source: google, utm_medium: cpc, utm_campaign: brand_search, email: a@x.com}
+        - {order_id: 2, utm_source: "(direct)", utm_medium: "(none)", utm_campaign: "(direct)", email: b@x.com}
+        - {order_id: 3, utm_source: newsletter, utm_medium: email, utm_campaign: "(direct)", email: c@x.com}

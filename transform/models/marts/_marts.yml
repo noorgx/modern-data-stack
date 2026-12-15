@@ -1,0 +1,103 @@
+version: 2
+models:
+  - name: dim_date
+    description: "Calendar 2024-2027, one row per day."
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: date_day, data_type: date, constraints: [{type: not_null}]}
+      - {name: date_key, data_type: integer, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: year, data_type: integer}
+      - {name: quarter, data_type: integer}
+      - {name: month, data_type: integer}
+      - {name: month_start, data_type: date}
+      - {name: day_of_week, data_type: integer}
+  - name: dim_customer
+    description: "Shopify customers with region and HubSpot lifecycle stage (joined by email)."
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: customer_key, data_type: bigint, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: email, data_type: varchar}
+      - {name: first_name, data_type: varchar}
+      - {name: last_name, data_type: varchar}
+      - {name: country_code, data_type: varchar}
+      - {name: region, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: [NA, EU, UK, APAC, Unknown]}}}]}
+      - {name: first_seen_date, data_type: date}
+      - {name: lifecycle_stage, data_type: varchar}
+      - {name: in_crm, data_type: boolean}
+      - {name: accepts_marketing, data_type: boolean}
+  - name: dim_product
+    description: "Products and categories."
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: product_key, data_type: bigint, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: title, data_type: varchar}
+      - {name: category, data_type: varchar}
+      - {name: list_price_usd, data_type: double}
+  - name: dim_channel
+    description: "Every UTM source/medium/campaign seen in orders or GA4, with the GA4 channel group."
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: channel_key, data_type: bigint, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: utm_source, data_type: varchar}
+      - {name: utm_medium, data_type: varchar}
+      - {name: utm_campaign, data_type: varchar}
+      - {name: channel_group, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: [Paid Search, Paid Social, Organic Search, Email, Referral, Direct, Other]}}}]}
+  - name: fct_orders
+    description: "One row per Shopify order, current state, in USD. Incremental on updated_at."
+    columns:
+      - {name: order_key, data_tests: [unique, not_null]}
+      - {name: date_key, data_tests: [not_null, {relationships: {arguments: {to: ref('dim_date'), field: date_key}}}]}
+      - {name: customer_key, data_tests: [{relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}}]}
+      - {name: channel_key, data_tests: [{relationships: {arguments: {to: ref('dim_channel'), field: channel_key}}}]}
+      - {name: total_usd, data_tests: [not_null]}
+  - name: fct_order_lines
+    description: "One row per order line, in USD."
+    columns:
+      - {name: order_line_key, data_tests: [unique, not_null]}
+      - {name: product_key, data_tests: [{relationships: {arguments: {to: ref('dim_product'), field: product_key}}}]}
+  - name: fct_payments
+    description: "Stripe charges with fees, refunds and reconciliation status."
+    columns:
+      - {name: payment_key, data_tests: [unique, not_null]}
+      - {name: order_key, data_tests: [{relationships: {arguments: {to: ref('fct_orders'), field: order_key}, config: {where: "order_key is not null"}}}]}
+  - name: fct_web_sessions_daily
+    description: "GA4 sessions, purchases and revenue per day, channel and country."
+    columns:
+      - {name: channel_key, data_tests: [{relationships: {arguments: {to: ref('dim_channel'), field: channel_key}}}]}
+  - name: fct_deals
+    description: "HubSpot wholesale deals, current stage and age."
+    columns:
+      - {name: deal_key, data_tests: [unique, not_null]}
+      - {name: sales_rep_key, data_tests: [{relationships: {arguments: {to: ref('dim_sales_rep'), field: sales_rep_key}}}]}
+  - name: dim_sales_rep
+    description: "HubSpot owners and their regional team."
+    columns:
+      - {name: sales_rep_key, data_tests: [unique, not_null]}
+  - name: dim_security
+    description: "Power BI RLS map: sign-in to team and region."
+    columns:
+      - {name: user_email, data_tests: [unique, not_null]}
+
+  - name: mart_channel_performance
+    description: "Monthly by channel: GA4 sessions next to Shopify orders and revenue, conversion rate."
+  - name: mart_reconciliation_monthly
+    description: "Monthly reconciliation outcomes and amounts."
+  - name: fct_deal_stage_history
+    description: "Time deals spent in each stage, from the SCD2 snapshot."
+
+unit_tests:
+  - name: channel_grouping_follows_source_and_medium
+    model: int_orders_enriched
+    given:
+      - input: ref('stg_shopify__orders')
+        rows:
+          - {order_id: 1, currency: USD, total_price: 100, total_tax: 7, total_shipping: 0, refunded_amount: 0, utm_source: google, utm_medium: cpc}
+          - {order_id: 2, currency: EUR, total_price: 50, total_tax: 10, total_shipping: 0, refunded_amount: 0, utm_source: "(direct)", utm_medium: "(none)"}
+          - {order_id: 3, currency: GBP, total_price: 20, total_tax: 4, total_shipping: 6.95, refunded_amount: 20, utm_source: newsletter, utm_medium: email}
+      - input: ref('fx_rates')
+        rows: [{currency: USD, usd_per_unit: 1.0}, {currency: EUR, usd_per_unit: 1.087}, {currency: GBP, usd_per_unit: 1.266}]
+    expect:
+      rows:
+        - {order_id: 1, channel_group: Paid Search, total_usd: 100.0, net_revenue_usd: 93.0, refunded_usd: 0.0}
+        - {order_id: 2, channel_group: Direct, total_usd: 54.35, net_revenue_usd: 43.48, refunded_usd: 0.0}
+        - {order_id: 3, channel_group: Email, total_usd: 25.32, net_revenue_usd: 11.46, refunded_usd: 25.32}
