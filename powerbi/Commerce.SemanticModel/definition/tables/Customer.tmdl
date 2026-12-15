@@ -1,0 +1,54 @@
+/// Shopify customers joined to HubSpot contacts by email.
+table Customer
+
+	column 'Customer Key'
+		dataType: int64
+		isKey
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CUSTOMER_KEY
+
+	/// Customer country (ISO code).
+	column Country
+		dataType: string
+		dataCategory: Country
+		summarizeBy: none
+		sourceColumn: COUNTRY_CODE
+
+	/// Sales region: NA, EU, UK, APAC.
+	column Region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: REGION
+
+	/// HubSpot lifecycle stage, or customer when not in the CRM.
+	column 'Lifecycle Stage'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: LIFECYCLE_STAGE
+
+	/// Customer exists in HubSpot (same email).
+	column 'In CRM'
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: IN_CRM
+
+	/// Customer creation date in Shopify.
+	column 'First Seen'
+		dataType: dateTime
+		formatString: mm/dd/yyyy
+		summarizeBy: none
+		sourceColumn: FIRST_SEEN_DATE
+
+	partition Customer = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "CORE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "DIM_CUSTOMER", Kind = "Table"]}[Data]
+				in
+				    Data
+

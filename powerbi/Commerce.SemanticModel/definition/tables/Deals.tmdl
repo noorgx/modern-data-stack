@@ -1,0 +1,89 @@
+/// HubSpot wholesale deals, current stage.
+table Deals
+
+	/// Open deal value.
+	measure Pipeline = CALCULATE ( SUM ( Deals[Amount] ), Deals[Is Closed] = FALSE () )
+		formatString: \$#,0
+		displayFolder: Sales\Wholesale
+
+	/// Closed-won deal value.
+	measure 'Won Amount' = CALCULATE ( SUM ( Deals[Amount] ), Deals[Is Won] = TRUE () )
+		formatString: \$#,0
+		displayFolder: Sales\Wholesale
+
+	/// Won over closed deals.
+	measure 'Win Rate' = DIVIDE ( CALCULATE ( COUNTROWS ( Deals ), Deals[Is Won] = TRUE () ), CALCULATE ( COUNTROWS ( Deals ), Deals[Is Closed] = TRUE () ) )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Sales\Wholesale
+
+	/// Days from created to closed.
+	measure 'Avg Days to Close' = CALCULATE ( AVERAGE ( Deals[Age Days] ), Deals[Is Closed] = TRUE () )
+		formatString: #,0.0
+		displayFolder: Sales\Wholesale
+
+	column 'Sales Rep Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: SALES_REP_KEY
+
+	column 'Created Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CREATED_DATE_KEY
+
+	column Region
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REGION
+
+	/// HubSpot pipeline stage.
+	column 'Deal Stage'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: DEAL_STAGE
+
+	column 'Is Closed'
+		dataType: boolean
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: IS_CLOSED
+
+	column 'Is Won'
+		dataType: boolean
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: IS_WON
+
+	column Amount
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: AMOUNT
+
+	column 'Age Days'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: AGE_DAYS
+
+	partition Deals = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "SALES", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "FCT_DEALS", Kind = "Table"]}[Data]
+				in
+				    Data
+

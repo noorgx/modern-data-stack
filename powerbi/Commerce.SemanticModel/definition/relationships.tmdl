@@ -1,0 +1,39 @@
+relationship orders_date_date_key
+	fromColumn: Orders.'Date Key'
+	toColumn: Date.'Date Key'
+
+relationship orders_customer_customer_key
+	fromColumn: Orders.'Customer Key'
+	toColumn: Customer.'Customer Key'
+
+relationship orders_channel_channel_key
+	fromColumn: Orders.'Channel Key'
+	toColumn: Channel.'Channel Key'
+
+relationship order_lines_date_date_key
+	fromColumn: 'Order Lines'.'Date Key'
+	toColumn: Date.'Date Key'
+
+relationship order_lines_product_product_key
+	fromColumn: 'Order Lines'.'Product Key'
+	toColumn: Product.'Product Key'
+
+relationship payments_date_date_key
+	fromColumn: Payments.'Date Key'
+	toColumn: Date.'Date Key'
+
+relationship web_sessions_date_date_key
+	fromColumn: 'Web Sessions'.'Date Key'
+	toColumn: Date.'Date Key'
+
+relationship web_sessions_channel_channel_key
+	fromColumn: 'Web Sessions'.'Channel Key'
+	toColumn: Channel.'Channel Key'
+
+relationship deals_date_created_date_key
+	fromColumn: Deals.'Created Date Key'
+	toColumn: Date.'Date Key'
+
+relationship deals_sales_rep_sales_rep_key
+	fromColumn: Deals.'Sales Rep Key'
+	toColumn: 'Sales Rep'.'Sales Rep Key'

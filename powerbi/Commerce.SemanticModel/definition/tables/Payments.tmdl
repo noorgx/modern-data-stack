@@ -1,0 +1,61 @@
+/// Stripe charges with fees, refunds and reconciliation status.
+table Payments
+
+	/// Stripe charges in USD.
+	measure 'Charged Amount' = SUM ( Payments[Amount USD] )
+		formatString: \$#,0
+		displayFolder: Finance
+
+	/// Stripe fees in USD.
+	measure 'Processing Fees' = SUM ( Payments[Fee USD] )
+		formatString: \$#,0
+		displayFolder: Finance
+
+	/// Fees over charged amount.
+	measure 'Fee Rate' = DIVIDE ( [Processing Fees], [Charged Amount] )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Finance
+
+	/// Charges that reconcile to a Shopify order of the same amount.
+	measure 'Match Rate' = DIVIDE ( CALCULATE ( COUNTROWS ( Payments ), Payments[Reconciliation Status] = "matched" ), COUNTROWS ( Payments ) )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Finance
+
+	column 'Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: DATE_KEY
+
+	column 'Amount USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: AMOUNT_USD
+
+	column 'Fee USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: FEE_USD
+
+	/// matched, amount_mismatch, missing_charge, orphan_charge or other_gateway.
+	column 'Reconciliation Status'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RECONCILIATION_STATUS
+
+	partition Payments = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "FINANCE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "FCT_PAYMENTS", Kind = "Table"]}[Data]
+				in
+				    Data
+

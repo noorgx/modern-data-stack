@@ -1,0 +1,107 @@
+/// One row per Shopify order, current state.
+table Orders
+
+	/// Order value in USD incl. tax and shipping.
+	measure Revenue = SUM ( Orders[Total USD] )
+		formatString: \$#,0
+		displayFolder: Sales
+
+	/// Revenue excl. tax and shipping, minus refunds.
+	measure 'Net Revenue' = SUM ( Orders[Net Revenue USD] ) - SUM ( Orders[Refunded USD] )
+		formatString: \$#,0
+		displayFolder: Sales
+
+	/// Number of orders.
+	measure 'Order Count' = COUNTROWS ( Orders )
+		formatString: #,0
+		displayFolder: Sales
+
+	/// Revenue per order.
+	measure 'Avg Order Value' = DIVIDE ( [Revenue], [Order Count] )
+		formatString: \$#,0.00
+		displayFolder: Sales
+
+	/// Refunded share of revenue.
+	measure 'Refund Rate' = DIVIDE ( SUM ( Orders[Refunded USD] ), [Revenue] )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Sales
+
+	/// Distinct buying customers.
+	measure Customers = DISTINCTCOUNT ( Orders[Customer Key] )
+		formatString: #,0
+		displayFolder: Sales
+
+	/// Same period last year.
+	measure 'Revenue PY' = CALCULATE ( [Revenue], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+		formatString: \$#,0
+		displayFolder: Sales\Time
+
+	/// Growth against the same period last year.
+	measure 'Revenue YoY %' = DIVIDE ( [Revenue] - [Revenue PY], [Revenue PY] )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Sales\Time
+
+	/// Year to date.
+	measure 'Revenue YTD' = TOTALYTD ( [Revenue], 'Date'[Date] )
+		formatString: \$#,0
+		displayFolder: Sales\Time
+
+	column 'Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: DATE_KEY
+
+	column 'Customer Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CUSTOMER_KEY
+
+	column 'Channel Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CHANNEL_KEY
+
+	column 'Total USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: TOTAL_USD
+
+	column 'Net Revenue USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: NET_REVENUE_USD
+
+	column 'Refunded USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REFUNDED_USD
+
+	/// Shopify payment status: paid or refunded.
+	column 'Financial Status'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: FINANCIAL_STATUS
+
+	partition Orders = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "CORE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "FCT_ORDERS", Kind = "Table"]}[Data]
+				in
+				    Data
+

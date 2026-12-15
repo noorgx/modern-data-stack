@@ -1,0 +1,61 @@
+/// Calendar, marked as the date table.
+table Date
+	dataCategory: Time
+
+	/// Calendar day.
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: mm/dd/yyyy
+		summarizeBy: none
+		sourceColumn: DATE_DAY
+
+	column 'Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: DATE_KEY
+
+	/// Calendar year.
+	column Year
+		dataType: int64
+		formatString: 0
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: YEAR
+
+	/// Quarter number, 1 to 4.
+	column Quarter
+		dataType: int64
+		formatString: 0
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: QUARTER
+
+	/// Month number, 1 to 12.
+	column Month
+		dataType: int64
+		formatString: 0
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: MONTH
+
+	/// First day of the month.
+	column 'Month Start'
+		dataType: dateTime
+		formatString: MMMM yyyy
+		summarizeBy: none
+		sourceColumn: MONTH_START
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "CORE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "DIM_DATE", Kind = "Table"]}[Data]
+				in
+				    Data
+

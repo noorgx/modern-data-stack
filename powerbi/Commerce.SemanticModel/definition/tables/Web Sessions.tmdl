@@ -1,0 +1,81 @@
+/// GA4 sessions per day, channel and country.
+table 'Web Sessions'
+
+	/// Purchases as GA4 recorded them.
+	measure 'GA4 Purchases' = SUM ( 'Web Sessions'[Purchases] )
+		formatString: #,0
+		displayFolder: Marketing
+
+	/// GA4 sessions.
+	measure Sessions = SUM ( 'Web Sessions'[Session Count] )
+		formatString: #,0
+		displayFolder: Marketing
+
+	/// Shopify orders per GA4 session.
+	measure 'Conversion Rate' = DIVIDE ( [Order Count], [Sessions] )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Marketing
+
+	/// Purchase revenue as GA4 recorded it.
+	measure 'GA4 Revenue' = SUM ( 'Web Sessions'[GA4 Revenue USD] )
+		formatString: \$#,0
+		displayFolder: Marketing
+
+	/// Revenue GA4 did not record: tag loss, consent, ad blockers.
+	measure 'Tracking Gap %' = DIVIDE ( [Revenue] - [GA4 Revenue], [Revenue] )
+		formatString: #,0.0%;-#,0.0%;#,0.0%
+		displayFolder: Marketing
+
+	column 'Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: DATE_KEY
+
+	column 'Channel Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CHANNEL_KEY
+
+	column Region
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REGION
+
+	column 'Session Count'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: SESSIONS
+
+	column Purchases
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: PURCHASES
+
+	column 'GA4 Revenue USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REVENUE_USD
+
+	partition 'Web Sessions' = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "MARKETING", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "FCT_WEB_SESSIONS_DAILY", Kind = "Table"]}[Data]
+				in
+				    Data
+

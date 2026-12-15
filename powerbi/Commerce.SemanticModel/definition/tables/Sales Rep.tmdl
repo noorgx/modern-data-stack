@@ -1,0 +1,34 @@
+/// HubSpot owners and their regional team.
+table 'Sales Rep'
+
+	column 'Sales Rep Key'
+		dataType: int64
+		isKey
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: SALES_REP_KEY
+
+	/// HubSpot owner email.
+	column 'Sales Rep'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: EMAIL
+
+	/// Regional sales team.
+	column Team
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TEAM
+
+	partition 'Sales Rep' = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "SALES", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "DIM_SALES_REP", Kind = "Table"]}[Data]
+				in
+				    Data
+

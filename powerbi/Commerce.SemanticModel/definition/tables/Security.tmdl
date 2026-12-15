@@ -1,0 +1,35 @@
+/// Sign-in to team and region. Hidden; read by the RLS role.
+table Security
+
+	column 'User Email'
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: USER_EMAIL
+
+	column Team
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: TEAM
+
+	column Region
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REGION
+
+	partition Security = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "SECURITY", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "DIM_SECURITY", Kind = "Table"]}[Data]
+				in
+				    Data
+

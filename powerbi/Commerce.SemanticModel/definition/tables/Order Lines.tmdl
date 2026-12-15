@@ -1,0 +1,64 @@
+/// One row per order line.
+table 'Order Lines'
+
+	/// Units sold.
+	measure Units = SUM ( 'Order Lines'[Quantity] )
+		formatString: #,0
+		displayFolder: Products
+
+	/// Line revenue in USD before discounts, tax and shipping.
+	measure 'Product Revenue' = SUM ( 'Order Lines'[Line Amount USD] )
+		formatString: \$#,0
+		displayFolder: Products
+
+	/// Line revenue per unit.
+	measure 'Avg Selling Price' = DIVIDE ( [Product Revenue], [Units] )
+		formatString: \$#,0.00
+		displayFolder: Products
+
+	column 'Product Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: PRODUCT_KEY
+
+	column 'Date Key'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: DATE_KEY
+
+	column Region
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: REGION
+
+	column Quantity
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: QUANTITY
+
+	column 'Line Amount USD'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: LINE_AMOUNT_USD
+
+	partition 'Order Lines' = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "CORE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "FCT_ORDER_LINES", Kind = "Table"]}[Data]
+				in
+				    Data
+

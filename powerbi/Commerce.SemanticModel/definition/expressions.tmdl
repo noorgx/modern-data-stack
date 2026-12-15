@@ -1,0 +1,8 @@
+/// Snowflake account host, e.g. xy12345.eu-west-1.snowflakecomputing.com
+expression SnowflakeServer = "todo.snowflakecomputing.com" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+/// Virtual warehouse used for refresh
+expression SnowflakeWarehouse = "REPORTING" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+/// Database built by dbt
+expression SnowflakeDatabase = "ANALYTICS" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

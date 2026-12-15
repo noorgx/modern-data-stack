@@ -1,0 +1,46 @@
+/// Traffic source: GA4 default channel grouping from UTM source and medium.
+table Channel
+
+	column 'Channel Key'
+		dataType: int64
+		isKey
+		isHidden
+		isAvailableInMdx: false
+		summarizeBy: none
+		sourceColumn: CHANNEL_KEY
+
+	/// GA4 default channel grouping.
+	column 'Channel Group'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: CHANNEL_GROUP
+
+	/// UTM source.
+	column Source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: UTM_SOURCE
+
+	/// UTM medium.
+	column Medium
+		dataType: string
+		summarizeBy: none
+		sourceColumn: UTM_MEDIUM
+
+	/// UTM campaign.
+	column Campaign
+		dataType: string
+		summarizeBy: none
+		sourceColumn: UTM_CAMPAIGN
+
+	partition Channel = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Implementation = "2.0"]),
+				    Db = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Sch = Db{[Name = "CORE", Kind = "Schema"]}[Data],
+				    Data = Sch{[Name = "DIM_CHANNEL", Kind = "Table"]}[Data]
+				in
+				    Data
+

@@ -1,0 +1,15 @@
+/// One role for everyone. Security maps the sign-in to a team and a region:
+/// region rows filter by Region (ALL sees every region); Customer's filter flows to Orders;
+/// Payments only for Leadership and Finance; Deals for Leadership, Sales, Regional; Web Sessions for Leadership, Marketing, Regional.
+role 'Team access'
+	modelPermission: read
+
+	tablePermission 'Order Lines' = VAR r = CALCULATETABLE ( VALUES ( Security[Region] ), Security[User Email] = USERPRINCIPALNAME () ) RETURN "ALL" IN r || 'Order Lines'[Region] IN r
+
+	tablePermission Customer = VAR r = CALCULATETABLE ( VALUES ( Security[Region] ), Security[User Email] = USERPRINCIPALNAME () ) RETURN "ALL" IN r || Customer[Region] IN r
+
+	tablePermission 'Web Sessions' = NOT ISEMPTY ( CALCULATETABLE ( Security, Security[User Email] = USERPRINCIPALNAME (), Security[Team] IN { "Leadership", "Marketing", "Regional" } ) ) && VAR r = CALCULATETABLE ( VALUES ( Security[Region] ), Security[User Email] = USERPRINCIPALNAME () ) RETURN ( "ALL" IN r || 'Web Sessions'[Region] IN r )
+
+	tablePermission Deals = NOT ISEMPTY ( CALCULATETABLE ( Security, Security[User Email] = USERPRINCIPALNAME (), Security[Team] IN { "Leadership", "Sales", "Regional" } ) ) && VAR r = CALCULATETABLE ( VALUES ( Security[Region] ), Security[User Email] = USERPRINCIPALNAME () ) RETURN ( "ALL" IN r || Deals[Region] IN r )
+
+	tablePermission Payments = NOT ISEMPTY ( CALCULATETABLE ( Security, Security[User Email] = USERPRINCIPALNAME (), Security[Team] IN { "Leadership", "Finance" } ) )
