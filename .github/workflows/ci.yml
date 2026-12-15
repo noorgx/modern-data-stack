@@ -28,6 +28,7 @@ jobs:
         env: {DAGSTER_HOME: "${{ github.workspace }}/data/dagster_home"}
         run: |
           mkdir -p "$DAGSTER_HOME"
+          DBT_PROFILES_DIR=transform .venv/bin/dbt parse --project-dir transform    # manifest for dagster-dbt
           .venv/bin/dagster definitions validate -m orchestration.definitions
           .venv/bin/dagster job execute -m orchestration.definitions -j refresh_all
       - name: Dagster run 2, a week later (incremental loads, SCD2 snapshot picks up stage changes)
